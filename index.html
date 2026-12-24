@@ -616,6 +616,95 @@ function transformJoints(p) {
   return J;
 }
 
+/* ===== Armadura do cavaleiro morto: ferro negro, bronze e pano rubro =====
+   1 contorno · 2..6 ferro · a b c bronze · r R S pano · e f brasa dos olhos */
+const AR_HEX = { 2:'#1b1e2e', 3:'#30374f', 4:'#4d5b7a', 5:'#7f93b4', 6:'#d9e6f2', a:'#5e2c14', b:'#a35524', c:'#eb9a45', r:'#3d0812', R:'#7d101f', S:'#b92831', e:'#ff3522', f:'#ffd36a' };
+// cada cor entra na paleta uma única vez (ela tem limite de 255)
+const AR = {}, arBase = customArt({ rows: [Object.keys(AR_HEX).join('')], colors: AR_HEX });
+Object.keys(AR_HEX).forEach((k, i) => AR[k] = arBase.d[i]);
+const armorArt = rows => {
+  const b = new PixelBuffer(rows[0].length, rows.length);
+  rows.forEach((r, y) => [...r].forEach((c, x) => b.set(x, y, AR[c] || 0)));
+  return b.outline(INK);
+};
+const AR_HELM = armorArt([
+  '...............',
+  '.c...........c.',
+  '.bc...SR....cb.',
+  '.abc.SRRr..cba.',
+  '..abb45554bba..',
+  '...345665443...',
+  '...345654432...',
+  '..abccccccbba..',
+  '..3422222ef2...',
+  '..34222222222..',
+  '..2344352432...',
+  '...23343242....',
+  '....222.22.....',
+  '...............']);
+const AR_CHEST = armorArt([
+  '.............',
+  '...abcccba...',
+  '.34556654432.',
+  '.34566554432.',
+  '.3455cb44332.',
+  '..34cffb432..',
+  '..344cb4332..',
+  '..23443322...',
+  '..abbccbba...',
+  '.............']);
+const AR_PAULDRON = armorArt([
+  '...........',
+  '.....c.....',
+  '....bcb....',
+  '..3455654..',
+  '.345665443.',
+  '.bccccccba.',
+  '.234554332.',
+  '.abbbbbbaa.',
+  '...........']);
+const AR_FAULD = armorArt([
+  '.............',
+  '.abccbccbcba.',
+  '.3454SSR4543.',
+  '.344rSfR3443.',
+  '.233rSRR3332.',
+  '..22.RSR.22..',
+  '.....RRr.....',
+  '.....R.r.....',
+  '.............']);
+
+
+/* elmos das caveiras de gelo e de fogo (encaixados na cabeça) */
+const helmArt = (rows, map) => {
+  const b = new PixelBuffer(rows[0].length, rows.length);
+  rows.forEach((r, y) => [...r].forEach((c, x) => b.set(x, y, c === '1' ? INK : map[c] || 0)));
+  return b;
+};
+const HELMS = {
+  ice: helmArt([ // elmo de aço azulado com crista de gelo
+    '......cb......',
+    '.....cbba.....',
+    '....111111....',
+    '...13455431...',
+    '..1344554431..',
+    '..1aabbbbaa1..',
+    '..1231111111..',
+    '..1231..141...',
+    '..131...131...',
+    '...1.....1....'], { 2: A[2], 3: A[3], 4: A[4], 5: A[5], a: C.frost[0], b: C.frost[1], c: C.frost[2] }),
+  fire: helmArt([ // elmo de bronze enferrujado, com rebites
+    '..1........1..',
+    '..1c1....1c1..',
+    '...1c1111c1...',
+    '...13455431...',
+    '..1345444431..',
+    '..1c4c44c4c1..',
+    '..1231111111..',
+    '..1231..141...',
+    '..1231..131...',
+    '...11....1....'], { 2: C.wood[1], 3: C.wood[2], 4: C.wood[4], 5: G[2], c: G[3] })
+};
 const SpriteGenerator = {
   cache: {},
   /* desenha uma peça isolada com contorno próprio e combina no quadro */
@@ -692,6 +781,16 @@ const SpriteGenerator = {
   skeletonFrame(p) {
     const f = new PixelBuffer(FW, FH), t = new PixelBuffer(FW, FH), J = transformJoints(p);
     const lean = p.lean + p.rot;
+    const plate = (j, far, foot) => { if (!p.armor) return; this.part(f, t, b => { // placas que cobrem o membro
+      const rm = far ? [AR[2], AR[2], AR[3]] : [AR[2], AR[3], AR[4], AR[5]], mid = far ? AR.a : AR.b;
+      const [u, v, w] = j, at = (p0, p1, q) => [lerp(p0[0], p1[0], q), lerp(p0[1], p1[1], q)];
+      const a = at(u, v, foot ? .35 : .55), e = at(v, w, .15);
+      b.capsule(a[0], a[1], v[0], v[1], foot ? 2.2 : 1.8, 1.8, rm);
+      b.capsule(e[0], e[1], w[0], w[1], foot ? 2.4 : 2.2, foot ? 2 : 1.7, rm);
+      b.disc(v[0], v[1], 2, mid);
+      if (foot) { b.rect(j[2][0] - 2, j[2][1], 8, 3, rm[1]); b.rect(j[2][0] - 2, j[2][1], 5, 1, mid); b.set(j[2][0] + 6, j[2][1] + 1, rm[rm.length - 1]); }
+      else { b.disc(w[0], w[1], 2.3, rm[rm.length - 2]); b.disc(e[0], e[1], 1.6, mid); }
+    }); };
     const limb = (j, far, foot) => this.part(f, t, b => {
       const rm = far ? [B[0], B[1], B[2]] : [B[1], B[2], B[3], B[4], B[5]];
       b.capsule(j[0][0], j[0][1], j[1][0], j[1][1], 1.5, 1.2, rm);
@@ -703,14 +802,26 @@ const SpriteGenerator = {
     });
     const hand = J.armF[2], sa = p.sw - p.rot;
     if (p.trail !== null && p.trail !== undefined) this.trail(f, hand, p.trail - p.rot, sa);
-    limb(J.armB, true); limb(J.legB, true, true); limb(J.legF, false, true);
+    if (p.armor) this.part(f, t, b => { // capa rasgada
+      const x = J.neck[0], y = J.neck[1] + 1, w = p.sw * .6 + p.lean * 3;
+      b.poly([[x, y], [x - 8, y + 2], [x - 15 - w, y + 17], [x - 11 - w, y + 16], [x - 11, y + 22], [x - 8, y + 18], [x - 5, y + 23], [x - 1, y + 14]], AR.R);
+      b.line(x - 1, y + 1, x - 8, y + 3, AR.S); b.line(x - 8, y + 3, x - 14 - w, y + 16, AR.S);
+      b.line(x - 4, y + 6, x - 7, y + 18, AR.r); b.line(x - 2, y + 5, x - 4, y + 19, AR.r);
+    });
+    limb(J.armB, true); plate(J.armB, true); limb(J.legB, true, true); plate(J.legB, true, true); limb(J.legF, false, true); plate(J.legF, false, true);
     f.capsule(J.hip[0], J.hip[1], J.neck[0], J.neck[1], 1.6, 1.3, [B[0], B[1], B[2], B[3]]);
     f.stamp(PELVIS, J.hip[0], J.hip[1] + 2, 5, 3, p.rot);
     f.stamp(RIBS, J.chest[0] + 1, J.chest[1], 4.5, 5.5, lean);
     f.stamp(SKULL, J.head[0] + 1, J.head[1], 6, 6, lean + (p.headTilt || 0));
+    if (p.armor) {
+      f.stamp(AR_FAULD, J.hip[0], J.hip[1] + 2, 6, 3, p.rot);
+      f.stamp(AR_CHEST, J.chest[0] + 1, J.chest[1], 6, 5, lean);
+      f.stamp(AR_HELM, J.head[0] + 1, J.head[1], 7, 8, lean * .6 + (p.headTilt || 0));
+    } else if (p.helm) f.stamp(HELMS[p.helm], J.head[0] + 1, J.head[1], 7, 8, lean + (p.headTilt || 0));
     if (!p.nosword) this.part(f, t, b => this.sword(b, hand, sa, true));
-    limb(J.armF, false);
-    f.disc(J.shF[0], J.shF[1], 2.6, C.wood[2]); f.disc(J.shF[0] - .5, J.shF[1] - .8, 1.5, C.wood[4]);
+    limb(J.armF, false); plate(J.armF, false);
+    if (p.armor) f.stamp(AR_PAULDRON, J.shF[0] - .5, J.shF[1], 5, 4, lean);
+    else { f.disc(J.shF[0], J.shF[1], 2.6, C.wood[2]); f.disc(J.shF[0] - .5, J.shF[1] - .8, 1.5, C.wood[4]); }
     return { buf: f, anchor: [0, 0], hand: [hand[0] - OX, hand[1] - OY] };
   },
 
@@ -789,6 +900,7 @@ const SpriteGenerator = {
       const out = {};
       for (const k in poses) out[k] = poses[k].map(p => {
         const fr = fn.call(this, p);
+        fr.pose = p;
         fr.img = [ProceduralRenderer.bake(fr.buf, false), ProceduralRenderer.bake(fr.buf, true)];
         return fr;
       });
@@ -802,6 +914,13 @@ const SpriteGenerator = {
     const stance = (af, ab, lean = .08, hx = 0) => pose({ lean, hx, lf: [.45,-.35], lb: [-.4,-.1], af, ab, nosword: true });
     this.cache.lance = make({ ...barePoses, attack: [stance([.1,1.5],[.5,1],-.05), stance([-.6,2],[.9,.7],-.14), stance([-.7,2.1],[1,.6],-.18), stance([1.5,.05],[-.5,.6],.3,4), stance([1.45,.1],[-.5,.6],.3,4), stance([.5,1.1],[.1,.7],.1,1)] }, this.skeletonFrame);
     this.cache.bow = make({ ...barePoses, attack: [stance([1,.4],[.6,1]), stance([1.55,0],[1.3,.5]), stance([1.55,0],[.2,2.1],-.05), stance([1.55,0],[-.5,2.4],-.1), stance([1.55,0],[-1,1.4],-.04), stance([.9,.5],[.3,.9])] }, this.skeletonFrame);
+    for (const [k, helm] of [['lance', 'ice'], ['bow', 'fire']])
+      this.cache[k] = make(Object.fromEntries(Object.entries(this.cache[k]).map(([n, frames]) => [n, frames.map(fr => pose({ ...fr.pose, helm }))])), this.skeletonFrame);
+    for (const k of ['skeleton', 'lance', 'bow']) { // mesmas poses, agora vestidas
+      const src = k === 'skeleton' ? skeletonPoses : null;
+      const poses = src || Object.fromEntries(Object.entries(this.cache[k]).map(([n, frames]) => [n, frames.map(fr => fr.pose)]));
+      this.cache[k + 'Armor'] = make(Object.fromEntries(Object.entries(poses).map(([n, frames]) => [n, frames.map(q => pose({ ...q, armor: true }))])), this.skeletonFrame);
+    }
     return this.cache;
   }
 };
@@ -1806,6 +1925,8 @@ class Enemy {
     this.g = game; this.boss = boss;
     this.variant = boss ? 'boss' : (game.stageIndex === 1 ? 'ice' : game.stageIndex === 2 ? 'fire' : 'knight');
     this.anim = new AnimationSystem(this.variant === 'ice' ? SpriteGenerator.cache.lance : this.variant === 'fire' ? SpriteGenerator.cache.bow : SpriteGenerator.cache.skeleton, SKEL_SPEC);
+    this.armored = !boss && game.world.spawns.indexOf(x) % 2 === 1; // uma sim, outra não
+    if (this.armored) this.anim = new AnimationSystem(SpriteGenerator.cache[(this.variant === 'ice' ? 'lance' : this.variant === 'fire' ? 'bow' : 'skeleton') + 'Armor'], SKEL_SPEC);
     this.shot = null; this.shotClock = .8 + Math.random() * 1.2; this.bossClock = 1.8; this.hazards = []; this.weaponPose = 0;
     Object.assign(this, { x, y: GY, home: x, vx: 0, vy: 0, facing: -1, hw: 6, h: 40, hp: boss ? boss.hp : CFG.enemy.hp, maxHp: boss ? boss.hp : CFG.enemy.hp, hw: boss ? 16 : 6, h: boss ? 70 : 40, dead: false, onGround: true,
       state: 'patrol', timer: Math.random() * 2, cool: 0, dir: -1, flash: 0, drop: 0, struck: false });
@@ -1976,16 +2097,10 @@ class Enemy {
         const off = atk ? THRUST[this.anim.i] : 0;
         g.drawImage(baked('lance', 40, 8, LANCE, !!flip), flip ? hx - off - 26 : hx + off - 14, hy - 4);
         // Elmo-caveira cristalino, sem armas secundárias.
-        g.fillStyle = '#17394d'; g.fillRect(x-8,this.y-55,16,10);
-        g.fillStyle = '#5ab6d8'; g.fillRect(x-7,this.y-55,4,8); g.fillRect(x+3,this.y-57,4,10);
-        g.fillStyle = '#dffaff'; g.fillRect(x-2,this.y-52,4,3); g.fillRect(x-5,this.y-46,10,2);
       } else if (this.variant === 'fire') {
         const pull = atk ? [0,0,5,9,0,0][this.anim.i] : 0;
         g.drawImage(baked('bow'+pull, 32, 33, BOW(pull), !!flip), flip ? hx - 16 : hx - 16, hy - 16);
         // Coroa de osso chamuscado.
-        g.fillStyle = '#35100b'; g.fillRect(x-8,this.y-55,16,9);
-        g.fillStyle = '#e45a1c'; g.fillRect(x-7,this.y-57,4,8); g.fillRect(x+3,this.y-59,4,10);
-        g.fillStyle = '#ffb33e'; g.fillRect(x-4,this.y-51,3,3); g.fillRect(x+2,this.y-51,3,3);
       }
     }
     if (this.shot) {
@@ -2043,7 +2158,20 @@ KP.damage = function (n, dir) {
     else if (!e.boss && !e.dead && Math.abs(e.x - this.x) < 70 && (e.x - this.x) * this.facing > 0) { e.state = 'hurt'; e.timer = 1.5; e.stun = 1.5; e.vx = this.facing * 70; e.anim.play('hurt', true); }
   }
 };
-Enemy.prototype.damage = function (n, dir) { eDamage.call(this, this.stun > 0 ? n * 2 : n, dir); };
+Enemy.prototype.damage = function (n, dir) {
+  let d = this.stun > 0 ? n * 2 : n;
+  if (this.armored) {
+    const strong = d >= 80; // golpe pesado ou especial forte arranca a armadura
+    d = Math.round(d * .7);
+    this.g.particles.burst(this.x, this.y - 28, strong ? 30 : 6, ['#fff6cf', '#c5ccd8', '#6b758a'], strong ? 150 : 80, { g: 300, life: .5 });
+    Sound.play('block');
+    if (strong) {
+      this.armored = false; this.g.msg = { text: 'ARMADURA QUEBRADA!', t: 1.2 };
+      const name = this.anim.name; this.anim.set = SpriteGenerator.cache[this.variant === 'ice' ? 'lance' : this.variant === 'fire' ? 'bow' : 'skeleton']; this.anim.play(name, true);
+    }
+  }
+  eDamage.call(this, d, dir);
+};
 Enemy.prototype.shatter = function (dir) {
   eShatter.call(this, dir);
   if (!this.boss) this.g.knight.drops.push({ type: this.variant === 'ice' ? 'lance' : this.variant === 'fire' ? 'bow' : 'blade', x: this.x, y: this.y });
@@ -2134,11 +2262,11 @@ K5.update = function (dt) {
   if (free && Input.pressed('KeyQ') && this.dashCd <= 0 && this.st >= 15) { this.use(15); this.dashT = .18; this.dashCd = .45; this.attacking = false; Sound.play('swing'); }
   if (free && !this.attacking && this.windup <= 0 && Input.pressed('KeyU') && this.st >= 28) { this.use(28); this.windup = .28; }
   if (this.windup > 0) {
-    this.windup -= dt; this.vx *= .7;
+    this.windup -= dt; this.vx *= .7; delete Input.hit.KeyJ; delete M.hit.KeyJ;
     if (this.windup <= 0 && free) { this.attacking = this.heavy = true; this.hitSet.clear(); this.anim.play('attack', true); Sound.play('swing'); this.g.cam.shake = 2; }
   }
   const w = this.weapon;
-  if (free && w && Input.pressed('KeyO') && this.useT <= 0 && this.st >= 24) {
+  if (free && w && Input.pressed('KeyO') && w.n >= 2 && this.useT <= 0 && this.st >= 24) {
     this.use(24); this.useT = .55; this.last = w.type; w.n -= 2; Sound.play('swing'); this.g.cam.shake = 3;
     const f = this.facing, base = { type: w.type, x: this.x + f * 18, y: this.y - 24, life: 1 };
     if (w.type === 'bow') for (const vy of [-45, 0, 30]) this.shots.push({ ...base, vx: f * 250, vy, dmg: 32 });
@@ -2186,6 +2314,7 @@ function mouseFrame(game) {
   if (M.y > k.y + 14) M.hit.KeyS = true;
 }
 function bindMouse(game, cv) {
+  addEventListener('blur', () => { M.down = {}; M.hit = {}; M.t = {}; });
   const pos = e => { const r = cv.getBoundingClientRect(); M.x = (e.clientX - r.left) * VW / r.width; M.y = (e.clientY - r.top) * VH / r.height; };
   cv.addEventListener('mousemove', pos);
   cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -2243,6 +2372,7 @@ class Game {
     }
     this.world.bonfires.forEach((b, i) => b.lit = i === 0); this.checkpoint = 60; this.kills = 0; this.msg = null; this.zone = ''; this.zoneT = 0;
     this.cam = new Camera(); this.cam.snap(this.knight); this.deadFade = 0; this.playT = 0;
+    this.threat = 1.2; this.wave = 0; this.hitStop = 0; this.restT = 0; this.trailHp = 100;
   }
   loadStage(index) {
     this.stageIndex = index;
@@ -2264,7 +2394,14 @@ class Game {
   respawn() {
     if (this.checkpoint === 60) return this.newGame();
     this.knight.reset(this.checkpoint); this.deadFade = 0; this.particles.list.length = 0;
-    this.enemies = this.enemies.map(e => e.dead ? e : new Enemy(this, e.home));
+    this.enemies = this.enemies.map(e => {
+      if (e.dead) return e;
+      if (e.beast) return new Beast(this, e.home, e.fly);
+      const n = new Enemy(this, e.home, e.boss || null);
+      let y = GY; for (const s of this.world.solids) if (s.kind !== 'wall' && n.x >= s.x && n.x < s.x + s.w) y = Math.min(y, s.y); n.y = y;
+      return n;
+    });
+    this.enemies.dark = true; this.threat = 1.2; this.wave = 0; this.hitStop = 0; this.restT = 0; this.msg = null;
     this.cam.snap(this.knight);
   }
 
@@ -2274,7 +2411,7 @@ class Game {
     if (this.state === 'title') return { y: 108, items: [['INICIAR JORNADA', () => { this.newGame(); this.state = 'play'; }], [M.on ? 'CONTROLES: MOUSE' : 'CONTROLES: TECLADO', () => M.on = !M.on], [rain, () => this.rain = !this.rain]] };
     if (this.state === 'pause') return { y: 70, items: [['CONTINUAR', () => this.state = 'play'], [M.on ? 'CONTROLES: MOUSE' : 'CONTROLES: TECLADO', () => M.on = !M.on], ['REINICIAR', () => { this.newGame(); this.state = 'play'; }], [rain, () => this.rain = !this.rain], ['TELA INICIAL', () => { if (CFG.campaign) { this.stageIndex=0; CFG.level=campaignLevel(0); setCampaignTheme(0); CFG.title=CAMPAIGN_TITLES[0]; SpriteGenerator.build(); this.world=new World(); } this.newGame(); this.state = 'title'; this.sel = 0; }]] };
     if (this.state === 'dead') return { y: 108, items: [[this.checkpoint === 60 ? 'TENTAR NOVAMENTE' : 'VOLTAR À FOGUEIRA', () => { this.respawn(); this.state = 'play'; }], ['REINICIAR JORNADA', () => { if (CFG.campaign) this.loadStage(0); else { this.newGame(); this.state = 'play'; } }]] };
-    if (this.state === 'win') return { y: 124, items: [[this.stageIndex < 2 ? 'PRÓXIMA FASE' : 'VER FINAL', () => this.nextStage()], ['REINICIAR FASE', () => { this.newGame(); this.state = 'play'; }], ['TELA INICIAL', () => { this.stageIndex = 0; CFG.level = campaignLevel(0); setCampaignTheme(0); CFG.title = CAMPAIGN_TITLES[0]; this.world = new World(); this.newGame(); this.state = 'title'; this.sel = 0; }]] };
+    if (this.state === 'win') return { y: 124, items: [[this.stageIndex < 2 ? 'PRÓXIMA FASE' : 'VER FINAL', () => this.nextStage()], ['REINICIAR FASE', () => { this.newGame(); this.state = 'play'; }], ['TELA INICIAL', () => { this.stageIndex = 0; CFG.level = campaignLevel(0); setCampaignTheme(0); CFG.title = CAMPAIGN_TITLES[0]; SpriteGenerator.build(); this.world = new World(); this.newGame(); this.state = 'title'; this.sel = 0; }]] };
     return null;
   }
   mouse(e, click) {
@@ -2285,7 +2422,11 @@ class Game {
 
   /* ---------- atualização ---------- */
   update(dt) {
-    mouseFrame(this); this.tick(dt); M.hit = {};
+    mouseFrame(this);
+    const buf = this.inputBuf || (this.inputBuf = {});
+    if (this.state === 'play' && this.hitStop > 0) { for (const c of ['KeyW', 'Space', 'KeyS', 'KeyJ', 'KeyU', 'KeyK', 'KeyL', 'KeyO', 'KeyQ']) if (Input.pressed(c)) buf[c] = true; }
+    else { if (this.state === 'play') Object.assign(M.hit, buf); this.inputBuf = {}; }
+    this.tick(dt); M.hit = {};
   }
   tick(dt) {
     Input.gamepad();
@@ -2481,7 +2622,7 @@ class Game {
     const name = this.world.zoneAt(k.x), bw = Font.width(name) + 14;
     this.frame(VW - bw - 4, 4, bw, 17, .82);
     Font.draw(g, name, VW - 11, 10, '#c5ccd8', 1, 'right');
-    if (CFG.campaign) Font.draw(g, `${'JORNADA'}  ·  FASE ${this.stageIndex+1}/3`, VW/2, 5, '#f4dd93', 1, 'center');
+    if (CFG.campaign) Font.draw(g, `FASE ${this.stageIndex+1}/3`, VW/2 + 14, 9, '#f4dd93', 1, 'center');
     this.frame(VW - 76, 22, 72, 15, .82);
     Font.draw(g, CFG.enemyLabel + ' ' + this.kills + '/' + this.enemies.length, VW - 10, 26, '#939db0', 1, 'right');
     if (this.zoneT > 0 && this.state === 'play') { g.globalAlpha = clamp(this.zoneT, 0, 1) * clamp((3.2 - this.zoneT) * 3, 0, 1); Font.draw(g, name, VW / 2, 48, '#e8e2d0', 1, 'center'); this.ornament(VW / 2, 60, 60); g.globalAlpha = 1; }
@@ -2714,15 +2855,15 @@ G6P.update = function (dt) {
   if (this.state !== 'play' || this.knight.dead) return;
   threatAdd(dt * .012); this.wave += dt;
   if (this.threat > 1.5 && this.wave > 14 && this.enemies.filter(e => e.beast && !e.dead).length < 5 && !this.enemies.some(e => e.boss && !e.dead && Math.abs(e.x - this.knight.x) < 300)) {
-    this.wave = 0; this.enemies.push(new Beast(this, this.knight.x + 150, true)); this.msg = { text: 'AS SOMBRAS DESPERTAM', t: 2 };
+    this.wave = 0; this.enemies.push(new Beast(this, Math.min(this.knight.x + 150, WORLD_W - 20), true)); this.msg = { text: 'AS SOMBRAS DESPERTAM', t: 2 };
   }
 };
 G6P.render = function () {
   gr6.call(this);
   if (this.state !== 'play') return;
   const g = this.cv.getContext('2d'), n = Math.round((this.threat - 1) / .9 * 10);
-  Font.draw(g, 'AMEACA', VW - 60, 20, '#ff5a7a');
-  for (let i = 0; i < 10; i++) { g.fillStyle = i < n ? '#ff0a2e' : '#2a1030'; g.fillRect(VW - 60 + i * 5, 29, 4, 4); }
+  Font.draw(g, 'AMEAÇA', VW - 56, 42, '#ff5a7a');
+  for (let i = 0; i < 10; i++) { g.fillStyle = i < n ? '#ff0a2e' : '#2a1030'; g.fillRect(VW - 56 + i * 5, 51, 4, 4); }
 };
 
 setTimeout(() => { const game = new Game(canvas); window.game = game; game.render(); game.start(); }, 30);
