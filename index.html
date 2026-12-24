@@ -2727,5 +2727,82 @@ G6P.render = function () {
 
 setTimeout(() => { const game = new Game(canvas); window.game = game; game.render(); game.start(); }, 30);
 </script>
+<!-- ===== MENU DE PAUSA (bloco separado: remova para voltar ao original) ===== -->
+<script>
+(function () {
+  const P = Game.prototype, menu0 = P.menu, tick0 = P.tick, mouse0 = P.mouse;
+  let page = 'main', armed = '', vol = 10;
+  try { const v = +localStorage.getItem('ak_volume'); if (localStorage.getItem('ak_volume') !== null && v >= 0 && v <= 20) vol = v; } catch (e) {}
+  const tone = Sound.tone;
+  Sound.tone = function (type, f0, f1, t, v, delay) { if (vol > 0) tone.call(this, type, f0, f1, t, v * vol / 10, delay); };
+  const setVol = v => { vol = clamp(v, 0, 20); try { localStorage.setItem('ak_volume', vol); } catch (e) {} Sound.unlock(); Sound.play('jump'); };
+  const go = (g, p, sel = 0) => { page = p; g.sel = sel; armed = ''; };
+  const full = () => { const w = document.getElementById('wrap'); if (document.fullscreenElement) document.exitFullscreen(); else if (w.requestFullscreen) w.requestFullscreen().catch(() => {}); };
+
+  P.menu = function () {
+    if (this.state !== 'pause') return menu0.call(this);
+    const old = menu0.call(this).items; // reaproveita as ações originais
+    const confirm = (id, label, action) => [armed === id ? 'CONFIRMAR?' : label, () => { if (armed !== id) armed = id; else { armed = ''; action(); } }];
+    if (page === 'som') return { y: 66, items: [
+      ['VOLUME', () => setVol(this.mx == null ? (vol + 1) % 21 : vol + (this.mx < VW / 2 ? -1 : 1))],
+      ['SOM: ' + (Sound.muted ? 'DESLIGADO' : 'LIGADO'), () => Sound.muted = !Sound.muted],
+      ['VOLTAR', () => go(this, 'main', 1)]] };
+    if (page === 'cmd') return { y: 161, items: [['VOLTAR', () => go(this, 'main', 2)]] };
+    return { y: 42, items: [
+      old[0],
+      ['SOM', () => go(this, 'som')],
+      ['COMANDOS', () => go(this, 'cmd')],
+      old[1], old[3],
+      ['TELA CHEIA', full],
+      confirm('r', 'REINICIAR FASE', old[2][1]),
+      confirm('t', 'TELA INICIAL', old[4][1])] };
+  };
+  P.mouse = function (e, click) {
+    const r = this.cv.getBoundingClientRect();
+    this.mx = click ? (e.clientX - r.left) / r.width * VW : null;
+    mouse0.call(this, e, click); this.mx = null;
+  };
+  P.tick = function (dt) {
+    if (this.state !== 'pause') { page = 'main'; armed = ''; }
+    else {
+      if (page !== 'main' && Input.pressed('Escape')) { delete Input.hit.Escape; go(this, 'main', page === 'som' ? 1 : 2); }
+      if (page === 'som' && this.sel === 0) {
+        if (Input.pressed('KeyA', 'ArrowLeft')) setVol(vol - 1);
+        if (Input.pressed('KeyD', 'ArrowRight')) setVol(vol + 1);
+      }
+      if (Input.pressed('KeyW', 'KeyS', 'ArrowUp', 'ArrowDown')) armed = '';
+    }
+    tick0.call(this, dt);
+  };
+
+  P.drawPause = function () {
+    const g = this.ctx;
+    g.fillStyle = 'rgba(8,2,16,.78)'; g.fillRect(0, 0, VW, VH);
+    const wide = page === 'cmd', x = wide ? 6 : 72, w = VW - x * 2;
+    this.frame(x, 4, w, 172, .96);
+    this.bigText({ main: 'PAUSA', som: 'SOM', cmd: 'COMANDOS' }[page], 14, 2, ['#fff6cf', '#f4dd93', '#d8b455', '#a67f32']);
+    this.ornament(VW / 2, 33, wide ? 120 : 70);
+    if (page === 'cmd') {
+      [['A D', 'ANDAR'], ['SHIFT', 'CORRER'], ['W ESPAÇO', 'PULAR (2X)'], ['S', 'DESCER'], ['J', 'ATAQUE LEVE'], ['U', 'ATAQUE PESADO'],
+        ['L / O', 'ARMA / ESPECIAL'], ['K', 'PARRY'], ['Q', 'ESQUIVA'], ['ESC', 'PAUSA']].forEach(([k, d], i) => {
+        Font.draw(g, k, 108, 41 + i * 9, '#ffe07a', 1, 'right'); Font.draw(g, d, 120, 41 + i * 9, '#c5ccd8');
+      });
+      this.ornament(VW / 2, 134, 110);
+      Font.draw(g, 'MOUSE: CLIQUE LEVE · SEGURE PESADO', VW / 2, 138, '#939db0', 1, 'center');
+      Font.draw(g, 'DIREITO PARRY · RODA ESQUIVA', VW / 2, 147, '#939db0', 1, 'center');
+    }
+    this.drawMenu();
+    if (page === 'som') { // barra de volume no estilo do HUD
+      for (let i = 0; i < 20; i++) { g.fillStyle = i < vol ? (Sound.muted ? '#6b758a' : i < 10 ? '#d8b455' : '#ee7a12') : '#2a1030'; g.fillRect(VW / 2 - 60 + i * 6, 112, 4, 10); }
+      Font.draw(g, vol * 10 + '%', VW / 2, 127, '#c5ccd8', 1, 'center');
+      Font.draw(g, 'A/D AJUSTA', VW / 2, 147, '#6b758a', 1, 'center');
+    }
+    if (page === 'main') Font.draw(g, 'W/S ESCOLHE · ENTER', VW / 2, 162, '#6b758a', 1, 'center');
+  };
+
+  // em tela cheia o navegador "engole" o Esc: pausa ao sair dela
+  document.addEventListener('fullscreenchange', () => { const g = window.game; if (!document.fullscreenElement && g && g.state === 'play') { g.state = 'pause'; g.sel = 0; } });
+})();
+</script>
 </body>
 </html>
